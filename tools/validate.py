@@ -89,10 +89,50 @@ def main():
             if t['count'] != len(t['qids']):
                 err(f'{tag}/{name}', 'count 與 qids 數量不符')
 
+    check_cards(by_id)
+
     if errors:
         print('\n'.join(errors))
         sys.exit(f'\n共 {len(errors)} 個問題')
     print(f'題庫檢查通過：{len(qs)} 題')
+
+
+KEY = re.compile(r'^[a-z0-9]+$')
+DECK_GROUPS = {'通論', '臨床'}
+MAX_CATEGORIES = 6   # 鍵盤 1–6 出牌
+
+
+def check_cards(by_id):
+    """分類卡牌 data/cards.json：id 唯一、答案屬於牌組類別、出處題目存在。"""
+    decks = json.loads((DATA / 'cards.json').read_text(encoding='utf-8'))['decks']
+    deck_ids, card_ids = set(), set()
+    for d in decks:
+        did = d['id']
+        if not KEY.match(did) or did in deck_ids:
+            err(did, '牌組 id 重複或含小寫英數以外的字元')
+        deck_ids.add(did)
+        if d['group'] not in DECK_GROUPS:
+            err(did, f"未知牌組分組：{d['group']}")
+        keys = [c['key'] for c in d['categories']]
+        if not 2 <= len(keys) <= MAX_CATEGORIES or len(set(keys)) != len(keys) or not all(KEY.match(k) for k in keys):
+            err(did, f'類別需 2–{MAX_CATEGORIES} 個且 key 唯一、為小寫英數')
+        used = defaultdict(int)
+        for c in d['cards']:
+            cid = c['id']
+            if not cid.startswith(f'{did}-') or cid in card_ids:
+                err(cid, '卡片 id 重複或不是「牌組 id-編號」')
+            card_ids.add(cid)
+            if c['answer'] not in keys:
+                err(cid, f"答案 {c['answer']} 不是牌組類別")
+            used[c['answer']] += 1
+            if not c['text'].strip() or not c['why'].strip():
+                err(cid, '缺少情境或說明')
+            for qid in c.get('qids', []):
+                if qid not in by_id:
+                    err(cid, f'出處題目 {qid} 不存在')
+        for k in keys:
+            if used[k] < 2:
+                err(did, f'類別 {k} 的卡片少於 2 張')
 
 
 if __name__ == '__main__':

@@ -1,0 +1,37 @@
+<!-- 分類卡牌：牌組選擇 -->
+<div id="screen-cards" class="screen">
+  <div class="cards-wrap">
+    <div class="cards-header">
+      <button class="btn btn-sm btn-secondary" onclick="showScreen('landing')">← 返回</button>
+      <h2 class="screen-title cards-title">🃏 分類卡牌</h2>
+    </div>
+    <p class="cards-intro">
+      每張情境卡都屬於某個類別，從手牌中打出正確的類別卡。<br>
+      答對的卡片會隔 1、3、7、14 天再出現；答錯的立刻回到待複習，下一局優先出牌。
+    </p>
+    <div class="cards-review">
+      <span>待複習 <b id="cards-due-count">0</b> 張</span>
+      <button class="btn btn-sm btn-primary" id="cards-review-btn" onclick="startCardReview()">🔁 混合複習</button>
+    </div>
+    <div id="cards-deck-list"></div>
+  </div>
+</div>
+
+<!-- 分類卡牌：出牌 -->
+<div id="screen-cards-play" class="screen">
+  <div class="cards-wrap">
+    <div class="cards-hud">
+      <button class="btn btn-sm btn-secondary" onclick="openCards()">✕ 離開</button>
+      <span class="cards-hud-item" id="cards-progress"></span>
+      <span class="cards-hud-item cards-hud-combo" id="cards-combo"></span>
+      <span class="cards-hud-item cards-hud-score">⭐ <span id="cards-score">0</span></span>
+    </div>
+    <div id="cards-table">
+      <div id="cards-situation" class="situation-card"></div>
+      <div id="cards-hand" class="cards-hand"></div>
+      <div id="cards-feedback" class="cards-feedback hidden"></div>
+      <div class="cards-keyhint">鍵盤：數字鍵出牌，Enter 下一張</div>
+    </div>
+    <div id="cards-result" class="cards-result hidden"></div>
+  </div>
+</div>

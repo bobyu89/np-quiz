@@ -11,12 +11,13 @@
 
 | 原始檔 | 建置後變數 | 大小 | 筆數 |
 |---|---|---|---|
-| `data/questions.json` + `data/images/` | `window.__QD` | ~1.0 MB + 附圖 ~1.6 MB | 1,680 題（65 題附圖） |
+| `data/questions.json` | `window.__QD` | ~1.0 MB | 1,680 題（65 題附圖，圖檔另存 `data/images/`，~1.6 MB） |
 | `data/explanations.json` | `window.__EXP` | ~2.0 MB | 1,680 筆詳解 |
 | `data/topics.json` | `window.__TOPICS` | ~0.2 MB | 18 科 / 379 考點 |
 | `data/topic_intros.json` | `window.__TOPIC_INTROS` | ~0.9 MB | 18 科 / 379 考點講義 |
+| `data/cards.json` | `window.__CARDS` | ~0.06 MB | 12 副牌組 / 184 張卡 |
 
-> 格式：`questions.json` 與 `explanations.json` 一行一筆，方便看 diff；`topics.json`、`topic_intros.json` 為縮排 JSON。建置時以 `json.dumps(obj, ensure_ascii=False)` 輸出成 `window.__XX=...;`。修改流程見 [DEVELOPMENT.md](DEVELOPMENT.md#2-更新題庫詳解考點)。
+> 格式：`questions.json` 與 `explanations.json` 一行一筆，方便看 diff；`topics.json`、`topic_intros.json`、`cards.json` 為縮排 JSON。建置時以 `json.dumps(obj, ensure_ascii=False)` 輸出成 `window.__XX=...;`。修改流程見 [DEVELOPMENT.md](DEVELOPMENT.md#2-更新題庫詳解考點)。
 
 ### 1.1 `window.__QD` — 題庫
 
@@ -41,7 +42,7 @@
 | `year` | `int` | `113` | 民國年（109–115） |
 | `exam_type` | `string` | `"進階內科"` | `通論` / `進階內科` / `進階外科` |
 | `source` | `string` | `"【公告試題】113年度進階專科護理_內科.pdf"` | 原始 PDF 檔名 |
-| `image` | `string?` | `"data:image/jpeg;base64,..."` | **只存在於建置後的 `__QD`**：`data/images/<id>.jpg` 存在時由 `build.py` 加入 |
+| `image` | `string?` | `"data/images/2038.jpg"` | **只存在於建置後的 `__QD`**：`data/images/<id>.jpg` 存在時由 `build.py` 加入；預設為相對路徑，`--embed-images` 時為 `data:image/jpeg;base64,...` |
 
 **題庫分布**：109–115 年 × 通論／進階內科／進階外科，共 21 份試卷，每份 80 題，合計 1,680 題。
 
@@ -118,6 +119,33 @@
 | `traps` | `string[]` | 條列，「⚠️ 常考陷阱」 |
 | `mnemonics` | `string[]` | 條列，「💡 記憶口訣」 |
 
+### 1.5 `window.__CARDS` — 分類卡牌
+
+```jsonc
+{
+  "decks": [{
+    "id": "bloom",                 // 小寫英數，卡片 id 的前綴
+    "name": "Bloom 教學目標",
+    "icon": "📚",
+    "group": "通論",               // 通論 | 臨床，牌組選擇畫面依此分組
+    "intro": "依 Bloom 分類，判斷學習目標屬於哪個領域。",   // 顯示在情境卡下方
+    "categories": [                // 2–6 個，依序對應鍵盤 1–6
+      { "key": "cog", "name": "認知", "hint": "知道、說出、解釋、比較、計算" }
+    ],
+    "cards": [{
+      "id": "bloom-01",            // 「牌組 id-編號」，np_cards 以此為鍵，發布後不要改
+      "text": "病人能說出三項低血糖的徵象",       // 情境（innerHTML）
+      "answer": "cog",             // categories 的 key
+      "why": "「說出」是知識的回憶，屬認知領域。", // 出牌後顯示
+      "qids": [1228]               // 出處題目，可為空；顯示為「年度 科目 第 N 題」並供「練習相關考題」
+    }]
+  }]
+}
+```
+
+- validate.py 檢查：牌組與卡片 id 唯一、卡片 id 以牌組 id 開頭、`answer` 屬於該牌組類別、類別 2–6 個且 key 唯一、每個類別至少 2 張卡、`qids` 都存在。
+- 卡片內容以 innerHTML 插入，只放純文字。
+
 ---
 
 ## 2. localStorage
@@ -128,12 +156,15 @@
 | `np_achievements` | `{ [key]: { date: ISOString } }` | 同上 | `loadProgress()` |
 | `np_session` | `SessionSnapshot`（JSON） | 每次作答；模擬考每次選答、切題 | `loadSavedSession()`；`endSession()` 清除 |
 | `np_notes` | `{ [qid]: Note }` | 儲存／刪除／匯入筆記 | `loadNotes()` |
+| `np_cards` | `{ [cardId]: { b, n, s, c } }` | 分類卡牌每次出牌 | `loadCardProgress()` |
 | `np_explain_mode` | `'immediate' \| 'deferred'` | 切換詳解時機 | `initModeScreen()` |
 | `np_theme` | `'' \| 'theme-forest' \| 'theme-white' \| 'theme-nightnurse' \| 'theme-neon' \| 'theme-wagashi' \| 'theme-abyss'` | 切換主題 | 主題 IIFE |
 
 所有寫入都經 `safeSet(key, value)`（try/catch，空間不足時只提示一次）。舊版的 `np_api_key`（明文 API Key）與 `np_exp_{id}`（API 詳解快取）已停用，`migrateQuestionIds()` 載入時會刪除。
 
-`np_progress`、`np_achievements`、`np_notes`、`np_explain_mode`、`np_theme` 可透過「進度備份」匯出／匯入（§2.5）；`np_session` 不在備份範圍內。
+`np_progress`、`np_achievements`、`np_notes`、`np_cards`、`np_explain_mode`、`np_theme` 可透過「進度備份」匯出／匯入（§2.5）；`np_session` 不在備份範圍內。
+
+`np_cards` 的欄位：`b` Leitner 盒子 0–4、`n` 下次複習時間（ms timestamp）、`s` 出牌次數、`c` 答對次數。答對 `b+1`（上限 4），答錯歸 0；`n = 出牌時間 + [0, 1, 3, 7, 14][b] 天`。`n` 已到即為待複習；牌組精熟度 = Σb ÷ (卡片數 × 4)。
 
 ### 2.1 `Progress`
 
@@ -196,7 +227,7 @@
 }
 ```
 
-> 舊版快照的 `userAnswers[].q` 會連同題目物件一起存，現已移除（附圖以 data URI 內嵌，存進快照可能超出配額）。還原時仍相容舊格式。
+> 舊版快照的 `userAnswers[].q` 會連同題目物件一起存，現已移除（當時附圖以 data URI 內嵌，存進快照可能超出配額）。還原時仍相容舊格式。
 
 ### 2.3 `Note`（筆記；也是匯出／匯入 JSON 的格式）
 
@@ -224,6 +255,7 @@
 - `np_progress.srs` / `lastAnswered` / `firstCorrect`：每題約 60–80 bytes，全題庫答過 ≈ 130 KB
 - `np_session`：只存 id 與作答結果，「全部」模式下約數十 KB
 - `np_notes`：視使用者而定
+- `np_cards`：每張卡約 60 bytes，全部 184 張 ≈ 11 KB
 
 寫入失敗（`QuotaExceededError`）時 `safeSet()` 以 Toast 提示一次並繼續作答，建議先匯出備份。
 
@@ -240,6 +272,7 @@
     "np_progress": "{\"totalAnswered\":120, ...}",
     "np_achievements": "{...}",
     "np_notes": "{...}",
+    "np_cards": "{...}",
     "np_explain_mode": "immediate",
     "np_theme": "theme-neon"
   }
@@ -247,5 +280,5 @@
 ```
 
 - `data` 只會包含 `BACKUP_KEYS` 中目前有值的鍵。
-- 匯入驗證：`app === 'np-quest'`；每個鍵都在 `BACKUP_KEYS` 內且值為字串；`np_progress`、`np_achievements`、`np_notes` 可解析為 JSON；`np_progress.totalAnswered` 為數字。不符即拒絕，不改動現有資料。
+- 匯入驗證：`app === 'np-quest'`；每個鍵都在 `BACKUP_KEYS` 內且值為字串；`np_progress`、`np_achievements`、`np_notes`、`np_cards` 可解析為 JSON；`np_progress.totalAnswered` 為數字。不符即拒絕，不改動現有資料。
 - 通過後顯示備份時間與累計題數，確認後覆蓋檔案中有的鍵（沒有的鍵維持原狀）、清除 `np_session` 並重新載入；舊備份中已移除的題目 id 由 `migrateQuestionIds()` 轉換。
