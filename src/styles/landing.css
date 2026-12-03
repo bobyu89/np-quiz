@@ -107,6 +107,7 @@
 .landing-module:hover { opacity: .8; }
 .landing-module-topics { box-shadow: var(--pixel-border-dark); }
 .landing-module-quiz { box-shadow: var(--pixel-border-blue); }
+.landing-module-cards { box-shadow: var(--pixel-border-gold); grid-column: 1 / -1; padding: 18px 16px; }
 
 .landing-module-icon {
   font-size: 36px;
@@ -120,6 +121,7 @@
 }
 .landing-module-topics .landing-module-title { color: var(--color-error-300); }
 .landing-module-quiz .landing-module-title { color: var(--color-primary-500); }
+.landing-module-cards .landing-module-title { color: var(--color-secondary-300); }
 
 .landing-module-desc {
   font-size: 12px;

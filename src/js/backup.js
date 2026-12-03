@@ -1,6 +1,6 @@
 /* ── 進度備份：匯出／匯入全部個人資料 ── */
-const BACKUP_KEYS = ['np_progress', 'np_achievements', 'np_notes', 'np_explain_mode', 'np_theme'];
-const BACKUP_JSON_KEYS = ['np_progress', 'np_achievements', 'np_notes'];
+const BACKUP_KEYS = ['np_progress', 'np_achievements', 'np_notes', 'np_cards', 'np_explain_mode', 'np_theme'];
+const BACKUP_JSON_KEYS = ['np_progress', 'np_achievements', 'np_notes', 'np_cards'];
 
 function downloadJson(obj, filename) {
   const a = document.createElement('a');
@@ -39,7 +39,7 @@ function importBackup(evt) {
       return;
     }
     const when = backup.exportedAt ? new Date(backup.exportedAt).toLocaleString('zh-TW') : '未知時間';
-    if (!confirm(`備份時間：${when}\n累計作答：${progress ? progress.totalAnswered : 0} 題\n\n匯入會覆蓋這個瀏覽器目前的進度、成就、筆記與設定，確定嗎？`)) return;
+    if (!confirm(`備份時間：${when}\n累計作答：${progress ? progress.totalAnswered : 0} 題\n\n匯入會覆蓋這個瀏覽器目前的進度、成就、筆記、卡牌與設定，確定嗎？`)) return;
     Object.entries(backup.data).forEach(([k, v]) => safeSet(k, v));
     clearSavedSession();
     location.reload();

@@ -22,6 +22,7 @@ SLOTS = {
     '/*@EXP*/': ('window.__EXP', 'explanations.json'),
     '/*@TOPICS*/': ('window.__TOPICS', 'topics.json'),
     '/*@TOPIC_INTROS*/': ('window.__TOPIC_INTROS', 'topic_intros.json'),
+    '/*@CARDS*/': ('window.__CARDS', 'cards.json'),
 }
 
 

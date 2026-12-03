@@ -86,7 +86,7 @@ function renderHistory() {
   </div>`;
 
   // ── 歷次列表 ──
-  const modeLabels = { mixed: '混合', year: '年份', subject: '科別', srs: '智慧複習', weak: '錯題', exam: '模擬考', focus: '弱點加強', topic: '考點' };
+  const modeLabels = { mixed: '混合', year: '年份', subject: '科別', srs: '智慧複習', weak: '錯題', exam: '模擬考', focus: '弱點加強', topic: '考點', cards: '卡牌' };
   const listHtml = sessions.map((s, i) => {
     const col = s.pct >= 75 ? 'var(--color-success-300)' : s.pct >= 60 ? 'var(--color-warning-500)' : 'var(--color-error-500)';
     const modeLabel = modeLabels[s.mode] || s.mode || '';

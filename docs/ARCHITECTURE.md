@@ -12,7 +12,7 @@ flowchart LR
   subgraph SRC["原始碼（repo）"]
     TPL["src/index.html（骨架）<br/>#include 標記、/*@QD*/ 等佔位行"]
     PARTS["src/js/ · src/screens/<br/>src/styles/ · vendor/"]
-    DATA["data/questions.json<br/>explanations.json<br/>topics.json<br/>topic_intros.json"]
+    DATA["data/questions.json<br/>explanations.json<br/>topics.json<br/>topic_intros.json<br/>cards.json"]
     IMG["data/images/&lt;id&gt;.jpg"]
   end
   BUILD["tools/build.py"]
@@ -25,7 +25,7 @@ flowchart LR
   IMG -- 作答到有圖的題目時載入 --> WEB
   subgraph RT["執行期"]
     APP["主程式（State + 函式）"]
-    APP -- 讀 --> G["window.__QD / __EXP<br/>__TOPICS / __TOPIC_INTROS"]
+    APP -- 讀 --> G["window.__QD / __EXP<br/>__TOPICS / __TOPIC_INTROS<br/>__CARDS"]
     APP <-- 讀寫 --> LS[("localStorage<br/>np_*")]
     APP <-- 匯出／匯入 --> BK["進度備份 JSON"]
   end
@@ -60,12 +60,12 @@ flowchart LR
 | 區段 | 檔案 | 內容 |
 |---|---|---|
 | `<head>` 函式庫 | `vendor/chart.umd.min.js`、`marked.umd.js`、`purify.min.js` | Chart.js v4.4.0（UMD）、marked v15.0.7、DOMPurify 3.2.6 |
-| 主要 `<style>` | `styles/fonts.css` → `base.css` → `buttons.css` → `landing.css` → `mode.css` → `quiz.css` → `result.css` → `toast.css` → `handout.css` → `animations.css` → `print.css` → `notebook.css` → `topics.css` → `responsive.css` → `themes/*.css` | 內嵌字型（base64 woff2）→ **Design Tokens**（`:root`，在 `base.css`）→ 各畫面元件樣式 → RWD → 6 個主題覆寫（`body.theme-*`） |
-| `<body>` 靜態 DOM | `screens/common.html`、`landing`、`topics`、`mode`、`quiz`、`result`、`handout`、`achievements`、`history`、`notebook.html` | Toast 容器、星空 canvas、附圖放大層，以及 10 個畫面 |
-| **資料區** | 佔位行 | `/*@QD*/`、`/*@EXP*/`、`/*@TOPICS*/`、`/*@TOPIC_INTROS*/`，建置時換成資料（見 [DATA_SCHEMA.md](DATA_SCHEMA.md)） |
+| 主要 `<style>` | `styles/fonts.css` → `base.css` → `buttons.css` → `landing.css` → `mode.css` → `quiz.css` → `result.css` → `toast.css` → `handout.css` → `animations.css` → `print.css` → `notebook.css` → `topics.css` → `cards.css` → `responsive.css` → `themes/*.css` | 內嵌字型（base64 woff2）→ **Design Tokens**（`:root`，在 `base.css`）→ 各畫面元件樣式 → RWD → 6 個主題覆寫（`body.theme-*`） |
+| `<body>` 靜態 DOM | `screens/common.html`、`landing`、`topics`、`mode`、`quiz`、`result`、`handout`、`achievements`、`history`、`notebook`、`cards.html` | Toast 容器、星空 canvas、附圖放大層，以及 12 個畫面 |
+| **資料區** | 佔位行 | `/*@QD*/`、`/*@EXP*/`、`/*@TOPICS*/`、`/*@TOPIC_INTROS*/`、`/*@CARDS*/`，建置時換成資料（見 [DATA_SCHEMA.md](DATA_SCHEMA.md)） |
 | **主程式**（`'use strict'`） | `js/state.js` → `storage.js` → `srs.js` → `screens.js` → `mode.js` → `quiz.js` → `explanation.js` → `result.js` → `achievements.js` → `handout.js` → `ui.js` → `exam.js` → `focus.js` → `swipe.js` → `boot.js` | State 與常數、初始化與 id 遷移、SRS、畫面切換、模式選擇、答題、詳解、結果、成就、講義、Toast／附圖放大／`md()`、模擬考、弱點加強、鍵盤／滑動、啟動 |
-| **擴充功能** | `js/extras.js` → `topics.js` → `notebook.js` → `backup.js` → `starfield.js` | 結果分頁、成就廳、練習紀錄趨勢圖；考點分析；筆記本；進度備份；背景星空動畫 |
-| 主題切換器 | `screens/theme-switcher.html`、`styles/theme-switcher.css`、`js/theme.js` | 作答畫面會隱藏，避免壓到按鈕 |
+| **擴充功能** | `js/extras.js` → `topics.js` → `notebook.js` → `backup.js` → `cards.js` → `starfield.js` | 結果分頁、成就廳、練習紀錄趨勢圖；考點分析；筆記本；進度備份；分類卡牌；背景星空動畫 |
+| 主題切換器 | `screens/theme-switcher.html`、`styles/theme-switcher.css`、`js/theme.js` | 作答與出牌畫面會隱藏，避免壓到按鈕 |
 
 樣式的歸屬原則：class 放在產生它的程式所屬的樣式檔。例如結果頁「本次弱點」由 `focus.js` 產生，樣式在 `mode.css` 的「弱點加強」區段；詳解卡片由 `explanation.js` 產生，樣式在 `quiz.css`。
 
@@ -75,7 +75,7 @@ flowchart LR
 
 | `name` | 用途 | 進入時呼叫的渲染函式 |
 |---|---|---|
-| `landing` | 首頁統計、兩大入口 | `updateLandingStats()` |
+| `landing` | 首頁統計、三個模組入口 | `updateLandingStats()` |
 | `topics` | 考點總覽（18 科卡片；總題數動態顯示） | `renderTopicsOverview()` |
 | `topics-detail` | 單科考點清單 + 主題講義 | `renderTopicDetail(tag)` |
 | `mode` | 模式／篩選／題數／詳解時機；模擬考的年度與科目 | `initModeScreen()` |
@@ -85,6 +85,8 @@ flowchart LR
 | `achievements-screen` | 成就廳 | `renderAllAchievements()`（`showScreen` 進入時自動呼叫） |
 | `history-screen` | 進度備份卡片（`#backup-card`）、練習紀錄 + 趨勢圖 | `renderHistory()`（同上） |
 | `notebook-screen` | 筆記本 | `renderNotebook()` |
+| `cards` | 分類卡牌：牌組選擇（精熟度、待複習）、混合複習 | `openCards()` → `renderCardsHome()` |
+| `cards-play` | 出牌 HUD、情境卡、手牌、回饋；一局結束在同畫面顯示結算 | `renderCardTurn()`、`showCardResult()` |
 
 ```mermaid
 flowchart TD
@@ -99,6 +101,8 @@ flowchart TD
   L --> A[achievements-screen]
   L --> HS[history-screen]
   L -- 💾 進度備份 --> HS
+  L --> C[cards] -- 牌組 / 混合複習 --> CP[cards-play]
+  CP -- 練習相關考題 --> Q
   Q -- 🏠 首頁（進度保留） --> L
 ```
 
@@ -240,7 +244,11 @@ nextReview = now + SRS_INTERVALS[level] * 86400000
 
 ### 6.4 進度備份
 
-`exportBackup()` 讀取 `BACKUP_KEYS`（`np_progress`、`np_achievements`、`np_notes`、`np_explain_mode`、`np_theme`）原始字串，包成 `{ app: 'np-quest', version: 1, exportedAt, data }` 下載。`importBackup()` 驗證 `app`、每個鍵都在 `BACKUP_KEYS` 內、值為字串、`BACKUP_JSON_KEYS` 可解析、`np_progress.totalAnswered` 為數字；顯示備份時間與累計題數並確認後，以 `safeSet()` 寫入檔案中有的鍵、清除未完成快照並重新載入（載入時 `migrateQuestionIds()` 會處理舊備份中已移除的 id）。格式見 [DATA_SCHEMA.md](DATA_SCHEMA.md) §2.5。
+`exportBackup()` 讀取 `BACKUP_KEYS`（`np_progress`、`np_achievements`、`np_notes`、`np_cards`、`np_explain_mode`、`np_theme`）原始字串，包成 `{ app: 'np-quest', version: 1, exportedAt, data }` 下載。`importBackup()` 驗證 `app`、每個鍵都在 `BACKUP_KEYS` 內、值為字串、`BACKUP_JSON_KEYS` 可解析、`np_progress.totalAnswered` 為數字；顯示備份時間與累計題數並確認後，以 `safeSet()` 寫入檔案中有的鍵、清除未完成快照並重新載入（載入時 `migrateQuestionIds()` 會處理舊備份中已移除的 id）。格式見 [DATA_SCHEMA.md](DATA_SCHEMA.md) §2.5。
+
+### 6.5 分類卡牌
+
+一局最多 `CARD_ROUND`（10）張。`pickCards()` 排序：已到期（盒子低的先）→ 沒出過 → 其餘依下次複習時間，取前 10 張後洗牌；混合複習只從全部牌組的到期卡片中取。`playCategory()` 依 `CARD_INTERVALS`（0／1／3／7／14 天）更新 `np_cards`（格式見 [DATA_SCHEMA.md](DATA_SCHEMA.md) §2），計分 100 + 20 ×（連擊 − 1，最多 10）。結算：100% ★★★、≥80% ★★、≥60% ★；「練習相關考題」取答錯卡片（全對時取全部卡片）的 `qids`，以 `State.mode = 'cards'` 呼叫 `beginSession()`。鍵盤由 `handleCardKeys()` 處理（只在 `cards-play` 作答中生效）。成就 `card_first`（完成一局）、`card_master`（任一牌組全部卡片到盒子 4）在結算時解鎖。
 
 ## 7. 函式索引
 
@@ -260,5 +268,6 @@ nextReview = now + SRS_INTERVALS[level] * 86400000
 | 考點分析 | `renderTopicsOverview`、`showTopicDetail`、`renderTopicDetail`、`startTopicPractice` |
 | 筆記本 | `loadNotes`、`saveNotes`、`toggleNotePanel`、`saveCurrentNote`、`updateNoteIndicator`、`renderNotebook`、`deleteNote`、`exportNotes`、`importNotes` |
 | 進度備份 | `exportBackup`、`importBackup`、`downloadJson` |
+| 分類卡牌 | `cardDecks`、`findDeck`、`loadCardProgress`、`deckStats`、`pickCards`、`questionLabel`、`openCards`、`renderCardsHome`、`startCardDeck`、`startCardReview`、`beginCardRound`、`renderCardTurn`、`playCategory`、`nextCard`、`showCardResult`、`roundQuestionIds`、`practiceCardQuestions`、`unlockCardAchievement`、`handleCardKeys` |
 | 主題 | `applyTheme`、`window.setTheme`、`window.toggleThemeMenu` |
 | 工具 | `showToast`、`shuffle`、`setEl`、`setStyle` |

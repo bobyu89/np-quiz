@@ -60,6 +60,7 @@ GitHub Actions（`.github/workflows/validate.yml`）在 push 到 `main` 與每�
 | 附圖 | 題幹出現「如圖」「圖（一）」等字樣時，`data/images/<id>.jpg` 必須存在 |
 | 詳解 | 每題都有；【選項分析】有 (A)–(D) 四行 ✅/❌，且 ✅ 剛好是 `answer` 的字母 |
 | 考點 | `qids` 都存在、考點科別在題目 `tags` 中、`count` 等於 `qids` 數量 |
+| 卡牌 | `cards.json` 的牌組與卡片 id 唯一、答案屬於牌組類別、類別 2–6 個、每類別至少 2 張、`qids` 都存在（見 DATA_SCHEMA §1.5） |
 
 ### 2.2 新增一份試卷
 
@@ -114,7 +115,7 @@ python3 tools/import_exam.py verify <年度>
 ### 3.2 新增成就
 
 1. `ACHIEVEMENTS` 新增 `key: { icon, name, desc }`。
-2. 在 `checkAchievements()` 中加入解鎖條件 `unlock('key')`。成就廳與首頁計數會自動更新。
+2. 在 `checkAchievements()` 中加入解鎖條件 `unlock('key')`。成就廳與首頁計數會自動更新。卡牌成就在 `showCardResult()` 以 `unlockCardAchievement('key')` 解鎖。
 
 > `checkAchievements()` 在一般練習每題作答後呼叫，此時本題已寫入 `userAnswers`（用 `answeredList()` 計算，不要再 +1）；模擬考交卷不會呼叫。各成就的現行條件見 KNOWN_ISSUES #6。
 
@@ -126,6 +127,7 @@ python3 tools/import_exam.py verify <年度>
 | 模擬考時間 | `EXAM_MINUTES`（目前 90 分鐘，同正式考試每節時間） |
 | 模擬考及格判定 | `renderExamVerdict()`（單科 ≥ 50、兩科平均 ≥ 60）、`EXAM_PAIRS` |
 | SRS 間隔 | `SRS_INTERVALS` |
+| 卡牌間隔、每局張數 | `CARD_INTERVALS`（0／1／3／7／14 天）、`CARD_ROUND`（10） |
 | 題數選項 | `screen-mode` 中的 `.count-btn`（30/40/50/全部） |
 | 弱點加強題數 | `startFocusPractice()` 中的 `slice(0, 20)` |
 | 等級門檻 | `getRank()` |
@@ -148,6 +150,13 @@ python3 tools/import_exam.py verify <年度>
 | `--font-pixel` / `--font-body` / `--font-mono` | Press Start 2P / Noto Sans TC / Share Tech Mono |
 
 新程式碼請用 `--color-*`（舊的未定義 `--clr-*` 已全部替換掉）。
+
+### 3.5 新增牌組或卡片
+
+1. 在 `data/cards.json` 的 `decks` 加入牌組，或在既有牌組的 `cards` 末尾加卡（格式見 DATA_SCHEMA §1.5）。卡片 id 是使用者進度的鍵，已發布的 id 不要改號或重用。
+2. 只收答案沒有爭議的情境：題庫詳解與教科書說法不一時不要出卡；情境文字不要直接出現類別名稱。
+3. `qids` 填真正考過這個判斷的題目，才能讓「練習相關考題」有意義。
+4. `python3 tools/validate.py && python3 tools/build.py`。
 
 ## 4. 外部依賴
 
@@ -194,7 +203,8 @@ npm test                            # node tests/e2e.mjs
 - 回顧上一題後前進不能重答、不重複計分；附圖放大與 Esc 關閉；0 題交卷
 - 模擬考：作答不顯示對錯、左滑前進、重新整理後接續、題號面板跳題、交卷計分、兩科平均判定、一鍵練習弱點
 - 已移除題目 id 的進度與筆記轉換、清除舊版 API Key、筆記 Markdown 消毒（XSS）、儲存空間不足時不中斷作答
-- 進度備份匯出後在乾淨的瀏覽器匯入、拒絕非本系統的備份檔
+- 進度備份匯出後在乾淨的瀏覽器匯入（含卡牌進度）、拒絕非本系統的備份檔
+- 分類卡牌：列出牌組、一局 10 張、鍵盤出牌、答對升盒／答錯歸零、作答後不能改答、結算星等與答錯清單、成就、練習相關考題、待複習計數與混合複習
 - 各情境無 JS 錯誤
 
 ### 6.2 畫面比對
@@ -206,7 +216,7 @@ python3 tools/build.py
 npm run visual                   # 改動後：與基準逐像素比較
 ```
 
-截圖時固定亂數、時間、作答紀錄並關閉動畫，涵蓋手機與桌機的主要畫面（首頁、模式、作答、答對／答錯、結果、詳解分頁、講義、模擬考題號面板與成績、考點、紀錄、成就、筆記本、附圖放大），以及 6 套主題各 7 個畫面，共 78 張。需要 ImageMagick 的 `compare`。50 像素以下的差異視為文字反鋸齒雜訊；有差異時看 `.visual/diff/` 與 `.visual/current/`。
+截圖時固定亂數、時間、作答紀錄並關閉動畫，涵蓋手機與桌機的主要畫面（首頁、模式、作答、答對／答錯、結果、詳解分頁、講義、模擬考題號面板與成績、考點、紀錄、成就、筆記本、附圖放大、卡牌首頁／出牌／作答後／結算），以及 6 套主題各 8 個畫面，共 92 張。需要 ImageMagick 的 `compare`。50 像素以下的差異視為文字反鋸齒雜訊；有差異時看 `.visual/diff/` 與 `.visual/current/`。
 
 這個比對用於「應該完全不變」的修改（重構、抽 class、調整檔案）；刻意改變外觀時，確認差異圖只出現在預期的地方，再重新 `--update`。
 

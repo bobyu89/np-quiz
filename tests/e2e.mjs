@@ -145,7 +145,10 @@ const startYear = (page, year) => page.evaluate(y => {
   const page = await open({ acceptDownloads: true });
   await startYear(page, 111);
   for (let i = 0; i < 3; i++) { await page.click('#opt-B'); await page.waitForTimeout(500); await page.evaluate(() => { hideExplanation(); nextQuestion(); }); }
-  await page.evaluate(() => { localStorage.setItem('np_notes', JSON.stringify({ 1000: { text: '備份筆記' } })); });
+  await page.evaluate(() => {
+    localStorage.setItem('np_notes', JSON.stringify({ 1000: { text: '備份筆記' } }));
+    localStorage.setItem('np_cards', JSON.stringify({ 'bloom-01': { b: 2, n: 0, s: 2, c: 2 } }));
+  });
   await page.evaluate(() => showScreen('history-screen'));
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('text=匯出進度')]);
   const file = path.join(mkdtempSync(path.join(tmpdir(), 'np-')), 'backup.json');
@@ -156,8 +159,8 @@ const startYear = (page, year) => page.evaluate(y => {
   await fresh.evaluate(() => showScreen('history-screen'));
   await Promise.all([fresh.waitForEvent('load'), fresh.setInputFiles('#backup-file', file)]);
   await fresh.waitForFunction(() => typeof State !== 'undefined' && State.allQuestions.length > 0);
-  check('匯入備份還原作答紀錄與筆記', await fresh.evaluate(() =>
-    State.progress.totalAnswered === 3 && loadNotes()[1000]?.text === '備份筆記'));
+  check('匯入備份還原作答紀錄、筆記與卡牌進度', await fresh.evaluate(() =>
+    State.progress.totalAnswered === 3 && loadNotes()[1000]?.text === '備份筆記' && loadCardProgress()['bloom-01']?.b === 2));
   const bad = path.join(path.dirname(file), 'bad.json');
   writeFileSync(bad, JSON.stringify({ app: 'other', data: {} }));
   await fresh.evaluate(() => showScreen('history-screen'));
@@ -166,6 +169,68 @@ const startYear = (page, year) => page.evaluate(y => {
   check('拒絕非本系統的備份檔', await fresh.evaluate(() => State.progress.totalAnswered === 3));
   check('備份流程無 JS 錯誤', fresh.errors.length === 0, fresh.errors.join('; '));
   await fresh.context().close();
+}
+
+// ── 分類卡牌：出牌、Leitner 盒子、結算、相關考題、待複習 ──
+{
+  const page = await open({ viewport: { width: 1280, height: 800 }, hasTouch: false });
+  await page.click('.landing-module-cards');
+  const tiles = await page.locator('.deck-tile').count();
+  check('卡牌首頁列出全部牌組', tiles === await page.evaluate(() => cardDecks().length) && tiles >= 10, `tiles=${tiles}`);
+  await page.click('.deck-tile >> nth=0');
+  const deal = await page.evaluate(() => {
+    const { card, deck } = Cards.queue[0];
+    const right = deck.categories.findIndex(c => c.key === card.answer) + 1;
+    return { n: Cards.queue.length, deckId: deck.id, right, cats: deck.categories.length, id: card.id };
+  });
+  check('一局 10 張、只出這副牌組', deal.n === 10 && await page.evaluate(() => Cards.queue.every(x => x.deck.id === Cards.deckId)), JSON.stringify(deal));
+  await page.keyboard.press(String(deal.right));
+  const after1 = await page.evaluate(id => ({
+    fb: document.querySelector('#cards-feedback.is-right') !== null,
+    rec: loadCardProgress()[id], score: Cards.score,
+  }), deal.id);
+  const day = 86400000;
+  check('鍵盤出牌答對：回饋、盒子 +1、隔天複習', after1.fb && after1.rec.b === 1 && after1.rec.c === 1
+    && Math.abs(after1.rec.n - Date.now() - day) < 60000 && after1.score === 100, JSON.stringify(after1));
+  await page.keyboard.press('2');
+  check('作答後不能改答', await page.evaluate(id => loadCardProgress()[id].s === 1, deal.id));
+  await page.keyboard.press('Enter');
+  const second = await page.evaluate(() => {
+    const { card, deck } = Cards.queue[1];
+    return { id: card.id, wrong: deck.categories.findIndex(c => c.key !== card.answer) + 1 };
+  });
+  await page.keyboard.press(String(second.wrong));
+  const after2 = await page.evaluate(id => ({ rec: loadCardProgress()[id], combo: Cards.combo,
+    fb: document.querySelector('#cards-feedback.is-wrong') !== null }), second.id);
+  check('答錯：盒子歸零、今天再出現、連擊中斷', after2.fb && after2.rec.b === 0 && after2.rec.n <= Date.now() && after2.combo === 0,
+    JSON.stringify(after2));
+  await page.evaluate(() => { for (let i = 2; i < Cards.queue.length; i++) { nextCard(); playCategory(Cards.queue[i].card.answer); } nextCard(); });
+  const result = await page.evaluate(() => ({
+    shown: !document.getElementById('cards-result').classList.contains('hidden'),
+    stars: document.querySelector('.cards-result-stars').textContent,
+    missed: document.querySelectorAll('.cards-missed').length,
+    ach: !!State.achievements.card_first,
+  }));
+  check('結算：9/10 兩顆星、列出答錯卡片、解鎖成就', result.shown && result.stars === '★★☆' && result.missed === 1 && result.ach,
+    JSON.stringify(result));
+  const qids = await page.evaluate(() => roundQuestionIds());
+  if (qids.length) {
+    await page.click('text=練習相關考題');
+    const quiz = await page.evaluate(() => ({ active: document.getElementById('screen-quiz').classList.contains('active'),
+      mode: State.mode, ids: State.sessionQuestions.map(q => q.id) }));
+    check('練習相關考題進入刷題', quiz.active && quiz.mode === 'cards' && quiz.ids.every(id => qids.includes(id)), JSON.stringify(quiz));
+  }
+  await page.evaluate(() => {
+    localStorage.setItem('np_cards', JSON.stringify({ 'shock-01': { b: 1, n: 1, s: 1, c: 1 }, 'abg-02': { b: 3, n: 1, s: 3, c: 3 },
+      'abg-03': { b: 2, n: Date.now() + 86400000, s: 2, c: 2 } }));
+    openCards();
+  });
+  check('首頁顯示待複習張數', await page.locator('#cards-due-count').textContent() === '2');
+  await page.click('#cards-review-btn');
+  check('混合複習只出到期卡片', await page.evaluate(() =>
+    Cards.queue.length === 2 && Cards.queue.every(x => ['shock-01', 'abg-02'].includes(x.card.id))));
+  check('卡牌流程無 JS 錯誤', page.errors.length === 0, page.errors.join('; '));
+  await page.context().close();
 }
 
 await browser.close();

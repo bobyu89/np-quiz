@@ -52,4 +52,6 @@ const ACHIEVEMENTS = {
   comeback:        { icon: '🔄', name: '逆轉勝', desc: '連錯3題後答對5題' },
   subject_80:      { icon: '🎯', name: '科別精通', desc: '某科別正確率≥80%' },
   all_subjects:    { icon: '🎖️', name: '全科征服', desc: '所有科別都答過題' },
+  card_first:      { icon: '🃏', name: '初次出牌', desc: '完成一局分類卡牌' },
+  card_master:     { icon: '🎴', name: '牌組精通', desc: '一副牌組精熟度達 100%' },
 };

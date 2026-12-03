@@ -81,11 +81,22 @@ const SCENES = {
   achievements: async p => p.evaluate(() => showScreen('achievements-screen')),
   notebook: async p => p.evaluate(() => { showScreen('notebook-screen'); renderNotebook(); }),
   lightbox: async p => { await startWith(p, [84]); await p.click('#q-text img'); },
+  cards: async p => p.evaluate(ts => {
+    localStorage.setItem('np_cards', JSON.stringify({ 'bloom-01': { b: 4, n: ts + 9e8, s: 4, c: 4 }, 'bloom-02': { b: 2, n: ts - 1, s: 3, c: 2 },
+      'shock-01': { b: 0, n: ts - 1, s: 1, c: 0 } }));
+    openCards();
+  }, FIXED_TIME.getTime()),
+  'cards-play': async p => p.evaluate(() => startCardDeck('shock')),
+  'cards-answered': async p => p.evaluate(() => { startCardDeck('abg'); playCategory(Cards.queue[0].deck.categories.find(c => c.key !== Cards.queue[0].card.answer).key); }),
+  'cards-result': async p => p.evaluate(() => {
+    startCardDeck('ttm');
+    Cards.queue.forEach((x, i) => { playCategory(i % 4 === 1 ? x.deck.categories.find(c => c.key !== x.card.answer).key : x.card.answer); nextCard(); });
+  }),
 };
 
 // 主題：每套主題在手機尺寸拍幾個代表畫面（抽出 inline style 後，主題規則的優先順序可能改變）
 const THEMES = ['theme-forest', 'theme-white', 'theme-nightnurse', 'theme-neon', 'theme-wagashi', 'theme-abyss'];
-const THEMED = ['landing', 'mode', 'quiz-answered', 'result', 'topics-detail', 'history', 'notebook'];
+const THEMED = ['landing', 'mode', 'quiz-answered', 'result', 'topics-detail', 'history', 'notebook', 'cards-answered'];
 for (const theme of THEMES) {
   for (const name of THEMED) {
     SCENES[`${theme}-${name}`] = { mobileOnly: true, run: async p => { await p.evaluate(t => setTheme(t), theme); await SCENES[name](p); } };
